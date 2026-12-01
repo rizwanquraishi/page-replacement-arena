@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131d">
+  <meta name="description" content="Compare FIFO, LRU, and Optimal page replacement algorithms in an interactive virtual memory simulator.">
+  <title>Page Replacement Arena</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="Page Replacement Arena home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span>PAGE<span class="brand-light">ARENA</span></span>
+      </a>
+      <div class="topbar-meta"><span class="live-dot"></span><span>VIRTUAL MEMORY LAB</span><span class="meta-divider"></span><span>OS CONCEPTS / 01</span></div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> MEMORY MANAGEMENT SIMULATOR</div>
+          <h1>Page Replacement <span>Arena.</span></h1>
+          <p>Three algorithms. One reference string. See how memory decisions shape performance, one page at a time.</p>
+        </div>
+        <div class="hero-stats" aria-label="Simulator overview">
+          <div><strong>03</strong><span>ALGORITHMS</span></div>
+          <div><strong>02–06</strong><span>MEMORY FRAMES</span></div>
+          <div><strong>LIVE</strong><span>COMPARISON</span></div>
+        </div>
+      </section>
+
+      <section class="control-panel panel" aria-labelledby="setup-title">
+        <div class="section-heading">
+          <div><span class="section-kicker">01 / CONFIGURATION</span><h2 id="setup-title">Set up the memory test</h2></div>
+          <span class="config-status"><span class="status-dot"></span> READY TO SIMULATE</span>
+        </div>
+        <div class="setup-grid">
+          <div class="field-group frame-field">
+            <label for="frame-count">MEMORY FRAMES</label>
+            <div class="frame-control">
+              <button class="stepper-btn" id="frame-decrease" type="button" aria-label="Decrease frame count">−</button>
+              <output id="frame-value" for="frame-count">3</output>
+              <button class="stepper-btn" id="frame-increase" type="button" aria-label="Increase frame count">+</button>
+              <input id="frame-count" type="range" min="2" max="6" value="3" aria-label="Memory frame count">
+            </div>
+            <div class="field-hint">Choose between 2 and 6 frames</div>
+          </div>
+          <div class="field-group reference-field">
+            <label for="reference-input">PAGE REFERENCE STRING</label>
+            <input id="reference-input" class="text-input" type="text" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2" autocomplete="off" spellcheck="false" aria-describedby="reference-hint">
+            <div class="field-hint" id="reference-hint">Enter page numbers separated by commas or spaces</div>
+          </div>
+          <div class="field-group preset-field">
+            <label for="preset-select">QUICK PRESET</label>
+            <select id="preset-select" class="select-input">
+              <option value="classic">Classic example</option>
+              <option value="belady">Belady's anomaly</option>
+              <option value="locality">Locality of reference</option>
+              <option value="sequential">Sequential access</option>
+            </select>
+            <div class="field-hint">Load a useful test sequence</div>
+          </div>
+          <div class="field-group random-field">
+            <label>RANDOM SEQUENCE</label>
+            <button class="secondary-btn random-btn" id="random-button" type="button"><span aria-hidden="true">⤨</span> Generate random</button>
+            <div class="field-hint">Creates 14 page references</div>
+          </div>
+        </div>
+        <div class="setup-footer">
+          <div class="sequence-preview" aria-label="Current sequence preview"><span class="preview-label">SEQUENCE</span><div id="sequence-preview" class="preview-chips"></div></div>
+          <button class="primary-btn" id="apply-button" type="button"><span>Apply configuration</span><span aria-hidden="true">↗</span></button>
+        </div>
+        <p id="input-error" class="input-error" role="alert" hidden></p>
+      </section>
+
+      <section class="run-section" aria-labelledby="run-title">
+        <div class="section-heading run-heading">
+          <div><span class="section-kicker">02 / EXECUTION</span><h2 id="run-title">Watch the algorithms work</h2></div>
+          <div class="execution-position"><span id="step-number">STEP 0</span><span class="position-divider">/</span><span id="step-total">13 REFERENCES</span></div>
+        </div>
+
+        <div class="execution-toolbar panel">
+          <div class="transport-controls">
+            <button class="icon-btn" id="step-back" type="button" aria-label="Step backward" title="Step backward" disabled>↶</button>
+            <button class="primary-btn run-btn" id="step-next" type="button"><span>Step forward</span><span aria-hidden="true">→</span></button>
+            <button class="secondary-btn" id="run-all" type="button"><span aria-hidden="true">▶</span> Run all</button>
+            <button class="icon-btn" id="reset-button" type="button" aria-label="Reset simulation" title="Reset simulation">⟲</button>
+          </div>
+          <div class="speed-control">
+            <label for="speed-select">PLAYBACK SPEED</label>
+            <select id="speed-select" class="speed-select"><option value="1000">1×</option><option value="600">1.5×</option><option value="350">2×</option><option value="150">4×</option></select>
+          </div>
+          <div class="progress-wrap"><div class="progress-label"><span>REFERENCE PROGRESS</span><strong id="progress-value">0%</strong></div><div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div></div>
+        </div>
+
+        <div class="reference-track panel">
+          <div class="track-heading"><span>REFERENCE QUEUE</span><span class="track-legend"><i class="legend-current"></i> CURRENT <i class="legend-done"></i> PROCESSED</span></div>
+          <div id="reference-queue" class="reference-queue" aria-label="Page reference execution queue"></div>
+        </div>
+
+        <div class="algorithm-grid" id="algorithm-grid">
+          <article class="algorithm-card fifo-card" data-algorithm="fifo">
+            <div class="algorithm-header"><div class="algorithm-title"><span class="algorithm-icon">F</span><div><h3>FIFO</h3><p>First In, First Out</p></div></div><span class="algorithm-tag">QUEUE-BASED</span></div>
+            <div class="algorithm-state"><span>MEMORY FRAMES</span><span class="state-result" id="fifo-result">WAITING</span></div>
+            <div class="frame-stack" id="fifo-frames" aria-label="FIFO memory frames"></div>
+            <div class="algorithm-footer"><div><span>HITS</span><strong id="fifo-hits">0</strong></div><div><span>FAULTS</span><strong id="fifo-faults">0</strong></div><div><span>HIT RATIO</span><strong id="fifo-ratio">—</strong></div></div>
+            <div class="last-action" id="fifo-action">Waiting for first reference</div>
+            <div class="history-block"><div class="history-label">STEP HISTORY <span>H / F</span></div><div class="outcome-history" id="fifo-history"></div></div>
+          </article>
+
+          <article class="algorithm-card lru-card" data-algorithm="lru">
+            <div class="algorithm-header"><div class="algorithm-title"><span class="algorithm-icon">L</span><div><h3>LRU</h3><p>Least Recently Used</p></div></div><span class="algorithm-tag">RECENCY-BASED</span></div>
+            <div class="algorithm-state"><span>MEMORY FRAMES</span><span class="state-result" id="lru-result">WAITING</span></div>
+            <div class="frame-stack" id="lru-frames" aria-label="LRU memory frames"></div>
+            <div class="algorithm-footer"><div><span>HITS</span><strong id="lru-hits">0</strong></div><div><span>FAULTS</span><strong id="lru-faults">0</strong></div><div><span>HIT RATIO</span><strong id="lru-ratio">—</strong></div></div>
+            <div class="last-action" id="lru-action">Waiting for first reference</div>
+            <div class="history-block"><div class="history-label">STEP HISTORY <span>H / F</span></div><div class="outcome-history" id="lru-history"></div></div>
+          </article>
+
+          <article class="algorithm-card optimal-card" data-algorithm="optimal">
+            <div class="algorithm-header"><div class="algorithm-title"><span class="algorithm-icon">O</span><div><h3>OPTIMAL</h3><p>Optimal Replacement</p></div></div><span class="algorithm-tag">FUTURE-AWARE</span></div>
+            <div class="algorithm-state"><span>MEMORY FRAMES</span><span class="state-result" id="optimal-result">WAITING</span></div>
+            <div class="frame-stack" id="optimal-frames" aria-label="Optimal memory frames"></div>
+            <div class="algorithm-footer"><div><span>HITS</span><strong id="optimal-hits">0</strong></div><div><span>FAULTS</span><strong id="optimal-faults">0</strong></div><div><span>HIT RATIO</span><strong id="optimal-ratio">—</strong></div></div>
+            <div class="last-action" id="optimal-action">Waiting for first reference</div>
+            <div class="history-block"><div class="history-label">STEP HISTORY <span>H / F</span></div><div class="outcome-history" id="optimal-history"></div></div>
+          </article>
+        </div>
+
+        <section class="comparison-panel panel" aria-labelledby="comparison-title">
+          <div class="section-heading comparison-heading"><div><span class="section-kicker">03 / PERFORMANCE</span><h2 id="comparison-title">Performance comparison</h2></div><span class="metric-caption">UPDATED AFTER EACH REFERENCE</span></div>
+          <div class="metric-grid">
+            <div class="metric-card faults-metric"><div class="metric-top"><span>TOTAL PAGE FAULTS</span><span class="metric-symbol">!</span></div><div class="metric-values" id="fault-values"></div><div class="metric-bars" id="fault-bars"></div><div class="metric-footnote">Lower is better</div></div>
+            <div class="metric-card hits-metric"><div class="metric-top"><span>TOTAL PAGE HITS</span><span class="metric-symbol">✓</span></div><div class="metric-values" id="hit-values"></div><div class="metric-bars" id="hit-bars"></div><div class="metric-footnote">Higher is better</div></div>
+            <div class="metric-card ratio-metric"><div class="metric-top"><span>HIT RATIO</span><span class="metric-symbol">%</span></div><div class="metric-values" id="ratio-values"></div><div class="metric-bars" id="ratio-bars"></div><div class="metric-footnote">Hits ÷ processed references</div></div>
+          </div>
+          <div class="winner-strip" id="winner-strip"><span class="winner-icon">✦</span><span>Run the simulation to find the current leader.</span></div>
+        </section>
+      </section>
+
+      <section class="algorithm-guide" aria-labelledby="guide-title">
+        <div class="guide-heading"><span class="section-kicker">04 / THE RULES</span><h2 id="guide-title">Know your contenders</h2><p>Each algorithm makes a different decision when memory is full.</p></div>
+        <div class="guide-grid">
+          <article class="guide-card"><span class="guide-number">01</span><div class="guide-icon fifo-guide">F</div><h3>FIFO</h3><p>Replaces the page that has been in memory the longest. Simple to implement, but it does not consider how often or how recently a page is used.</p><span class="guide-rule">OLDEST ARRIVAL LEAVES</span></article>
+          <article class="guide-card"><span class="guide-number">02</span><div class="guide-icon lru-guide">L</div><h3>LRU</h3><p>Replaces the page that has not been used for the longest time. It uses past access history to predict which page is less likely to be needed.</p><span class="guide-rule">LEAST RECENTLY USED LEAVES</span></article>
+          <article class="guide-card"><span class="guide-number">03</span><div class="guide-icon optimal-guide">O</div><h3>Optimal</h3><p>Replaces the page whose next use is farthest in the future. It gives the minimum possible faults when the full reference string is known.</p><span class="guide-rule">FARTHEST NEXT USE LEAVES</span></article>
+        </div>
+      </section>
+
+      <section class="howto panel">
+        <div class="howto-icon" aria-hidden="true">?</div>
+        <div><h3>How to use the arena</h3><p>Choose your frame count and reference string, then select <strong>Apply configuration</strong>. Use <strong>Step forward</strong> to inspect each memory decision, <strong>Step backward</strong> to review the previous state, or <strong>Run all</strong> to complete the sequence. A <span class="inline-hit">HIT</span> means the page is already loaded; a <span class="inline-fault">FAULT</span> means it must be brought into memory.</p></div>
+      </section>
+    </main>
+
+    <footer class="footer"><a class="footer-brand" href="#top">PAGE<span>ARENA</span></a><span>VIRTUAL MEMORY / PAGE REPLACEMENT</span><a href="#setup-title">BACK TO TOP ↑</a></footer>
+  </div>
+</body>
+</html>
